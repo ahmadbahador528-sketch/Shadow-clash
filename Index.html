@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Shadow Clash V2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101018;color:#f4f1e8;font-family:Tahoma,Arial}header{text-align:center;padding:12px;background:#1c1c29;border-bottom:2px solid #b33b32}h1{margin:0;color:#ffd17a;letter-spacing:2px}.panel{margin:12px auto;padding:12px;max-width:850px;background:#20202c;border-radius:12px;text-align:center}.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}button,input{font:inherit;border:0;border-radius:8px;padding:12px}button{background:#a8322d;color:white;font-weight:bold}button:disabled{opacity:.45}input{background:#333344;color:white;width:min(260px,90vw)}#status{margin-top:10px;color:#ffd17a;min-height:24px}#details{font-size:12px;color:#aaa;margin-top:5px}#arena{display:block;width:min(96vw,850px);height:auto;margin:10px auto;border:2px solid #555;border-radius:10px;background:#181a2a}.hud{display:flex;align-items:center;gap:8px;max-width:850px;margin:auto;padding:0 10px}.bar{height:14px;flex:1;background:#55252b;border:1px solid #aaa;border-radius:9px;overflow:hidden}.fill{height:100%;width:100%;background:linear-gradient(90deg,#d32d3a,#ffc36b)}.timer{font-size:20px;color:#ffd17a}.controls{display:flex;justify-content:space-between;max-width:850px;margin:10px auto 20px;padding:0 10px;gap:8px;direction:ltr}.group{display:flex;gap:6px}.ctrl{width:clamp(48px,14vw,72px);height:58px;background:#343448;border:1px solid #777;touch-action:none}.hit{background:#8f292e}.note{text-align:center;color:#aaa;font-size:12px;padding:0 12px 18px}
+</style>
+<header><h1>SHADOW CLASH V2</h1><small>CLASSIC FIGHTER • MOBILE</small></header>
+<section class="panel"><div class="row"><button id="create">ساخت اتاق آنلاین</button><input id="room" placeholder="کد اتاق"><button id="join">ورود به اتاق</button><button id="copy" disabled>کپی کد</button></div><div id="status">در حال آماده‌سازی اتصال…</div><div id="details">برای بازی آنلاین، صفحه را با اینترنت و از یک آدرس HTTPS باز کنید.</div></section>
+<div class="hud"><b>۱</b><div class="bar"><div id="hp1" class="fill"></div></div><span id="timer" class="timer">60</span><div class="bar"><div id="hp2" class="fill"></div></div><b>۲</b></div>
+<canvas id="arena" width="850" height="400"></canvas>
+<div class="controls"><div class="group"><button class="ctrl" data-k="left">◀</button><button class="ctrl" data-k="right">▶</button><button class="ctrl" data-k="jump">پرش</button></div><div class="group"><button class="ctrl" data-k="block">دفاع</button><button class="ctrl hit" data-k="punch">مشت</button><button class="ctrl hit" data-k="kick">لگد</button></div></div>
+<div class="note">نسخهٔ آزمایشی است. اگر سرویس ارتباطی از شبکه‌ات در دسترس نباشد، ساخت اتاق انجام نمی‌شود و خطای دقیق نمایش داده می‌شود.</div>
+<script>
+const statusBox=document.querySelector('#status'),details=document.querySelector('#details'),room=document.querySelector('#room'),copyBtn=document.querySelector('#copy');
+let PeerCtor=null,peer=null,conn=null,role='solo',connected=false,creating=false;
+function say(s,d=''){statusBox.textContent=s;details.textContent=d}
+function loadPeer(){
+ if(window.Peer){PeerCtor=window.Peer;say('آمادهٔ ساخت اتاق.','کتابخانهٔ ارتباطی بارگذاری شد.');return}
+ say('در حال بارگذاری کتابخانهٔ اتصال…');
+ const urls=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];let n=0;
+ function next(){if(window.Peer){PeerCtor=window.Peer;say('آمادهٔ ساخت اتاق.','کتابخانهٔ ارتباطی بارگذاری شد.');return}
+  if(n>=urls.length){say('کتابخانهٔ اتصال بارگذاری نشد.','اینترنت یا دسترسی به CDN را بررسی کن و صفحه را دوباره باز کن.');return}
+  const s=document.createElement('script');s.src=urls[n++];s.onload=()=>{if(window.Peer){PeerCtor=window.Peer;say('آمادهٔ ساخت اتاق.')}else next()};s.onerror=next;document.head.appendChild(s)}
+ next();
+}
+function cleanup(){if(conn){try{conn.close()}catch{}}if(peer){try{peer.destroy()}catch{}}conn=null;peer=null;connected=false;copyBtn.disabled=true}
+function createRoom(){
+ if(!PeerCtor){say('کتابخانه هنوز آماده نیست.','چند لحظه صبر کن؛ اگر همین پیام ماند صفحه را تازه‌سازی کن.');return}
+ cleanup();role='host';creating=true;say('در حال اتصال به سرور و ساخت اتاق…','اگر شبکه سرور PeerJS را مسدود کند، خطا نمایش داده می‌شود.');
+ try{peer=new Peer(undefined,{debug:2});}catch(e){say('ساخت سرویس ناموفق بود.',e.message);return}
+ const timeout=setTimeout(()=>{if(!peer?.id){say('زمان ساخت اتاق تمام شد.','اتصال به سرور پاسخ نداد. اینترنت یا محدودیت شبکه را بررسی کن.');cleanup()}},12000);
+ peer.on('open',id=>{clearTimeout(timeout);creating=false;room.value=id;copyBtn.disabled=false;say('اتاق با موفقیت ساخته شد.','کد را کپی کن و برای دوستت بفرست. منتظر ورود بازیکن دوم هستیم.')});
+ peer.on('connection',c=>{if(conn){c.close();return}conn=c;wireConnection()});
+ peer.on('error',e=>{clearTimeout(timeout);creating=false;const messages={network:'خطای شبکه: سرور ارتباطی در دسترس نیست.',server-error:'سرور PeerJS پاسخ نداد.',socket-error:'ارتباط سوکت برقرار نشد.',socket-closed:'ارتباط با سرور بسته شد.',unavailable-id:'شناسهٔ اتاق در دسترس نیست.'};say(messages[e.type]||('خطای اتصال: '+e.type),e.message||'اتصال ناموفق بود.');});
+ peer.on('disconnected',()=>say('ارتباط با سرور قطع شد.','برای ساخت اتاق تازه دوباره تلاش کن.'));
+}
+function joinRoom(){
+ const id=room.value.trim();if(!id){say('کد اتاق را وارد کن.');return}if(!PeerCtor){say('کتابخانهٔ اتصال آماده نیست.','اینترنت را بررسی کن و دوباره تلاش کن.');return}
+ cleanup();role='guest';say('در حال اتصال به اتاق…','کد اتاق را بررسی می‌کنیم.');
+ peer=new Peer(undefined,{debug:2});
+ peer.on('open',()=>{conn=peer.connect(id,{reliable:true});wireConnection()});
+ peer.on('error',e=>say('اتصال ناموفق: '+e.type,e.message||'کد اتاق و اینترنت را بررسی کن.'));
+}
+function wireConnection(){
+ const t=setTimeout(()=>{if(!connected)say('اتصال به بازیکن مقابل زمان‌بر شد.','مطمئن شوید میزبان هنوز در اتاق است و کد درست است.')},12000);
+ conn.on('open',()=>{clearTimeout(t);connected=true;say('دو بازیکن متصل شدند!','اتصال برقرار شد؛ مبارزه شروع می‌شود.');if(role==='host')conn.send({type:'state',fighters,time,over})});
+ conn.on('data',m=>{if(role==='host'&&m.type==='input')remote=Object.assign({},m.keys);if(role==='guest'&&m.type==='state'){fighters=m.fighters;time=m.time;over=m.over}});
+ conn.on('close',()=>{connected=false;say('بازیکن مقابل قطع شد.','برای ادامه دوباره اتاق بسازید.')});
+ conn.on('error',e=>{connected=false;say('خطای ارتباط بازیکنان.',e.message||'اتصال قطع شد.')});
+}
+document.querySelector('#create').onclick=createRoom;document.querySelector('#join').onclick=joinRoom;
+copyBtn.onclick=async()=>{try{await navigator.clipboard.writeText(room.value);say('کد اتاق کپی شد.')}catch{room.select();say('کد را انتخاب کن و کپی کن.')}};
+const c=document.querySelector('#arena'),x=c.getContext('2d'),keys={},remote={};let remoteKeys={},time=60,over=false,last=performance.now(),sendAt=0;
+function fighter(px,face){return{x:px,y:0,vx:0,vy:0,hp:100,face,ground:true,atk:0,cool:0,block:false}}
+let fighters=[fighter(210,1),fighter(640,-1)];
+function inp(i){return i===0?(role==='guest'?remoteKeys:keys):(role==='guest'?keys:remoteKeys)}
+function step(dt){if(role==='guest'||over)return;for(let i=0;i<2;i++){let f=fighters[i],o=fighters[1-i],k=inp(i);f.face=o.x>f.x?1:-1;f.block=!!k.block;f.cool=Math.max(0,f.cool-dt);f.atk=Math.max(0,f.atk-dt);f.vx=0;if(k.left)f.vx=-230;if(k.right)f.vx=230;if(k.jump&&f.ground){f.vy=-490;f.ground=false}if((k.punch||k.kick)&&f.cool<=0){f.atk=.2;f.cool=.4;let r=k.kick?100:78;if(Math.abs(o.x-f.x)<r&&Math.abs(o.y-f.y)<90&&Math.sign(o.x-f.x)===f.face)o.hp=Math.max(0,o.hp-(o.block?2:(k.kick?12:8)))}f.x=Math.max(40,Math.min(810,f.x+f.vx*dt));f.y+=f.vy*dt;f.vy+=1200*dt;if(f.y>0){f.y=0;f.vy=0;f.ground=true}}time=Math.max(0,time-dt);if(time===0||fighters.some(f=>f.hp<=0))over=true}
+function drawF(f,i){x.save();x.translate(f.x,330+f.y);x.scale(f.face,1);x.fillStyle='#0007';x.beginPath();x.ellipse(0,5,38,8,0,0,7);x.fill();x.strokeStyle=i?'#e9785f':'#61c4e2';x.lineWidth=15;x.beginPath();x.moveTo(-10,-55);x.lineTo(-18,-8);x.moveTo(10,-55);x.lineTo(20,-8);x.stroke();x.fillStyle=i?'#9c3832':'#247b99';x.fillRect(-23,-110,46,60);x.strokeStyle=i?'#e9785f':'#61c4e2';x.lineWidth=12;x.beginPath();x.moveTo(-18,-98);x.lineTo(-34,-72);x.moveTo(18,-98);x.lineTo(f.atk?64:34,-80);x.stroke();x.fillStyle='#d8aa80';x.beginPath();x.arc(0,-130,20,0,7);x.fill();x.fillStyle='#29212a';x.fillRect(-18,-148,36,8);if(f.block){x.strokeStyle='#ffe28a';x.lineWidth=4;x.strokeRect(28,-120,12,65)}x.restore()}
+function render(){let g=x.createLinearGradient(0,0,0,400);g.addColorStop(0,'#2a3150');g.addColorStop(1,'#141522');x.fillStyle=g;x.fillRect(0,0,850,400);x.fillStyle='#e8c98a';x.beginPath();x.arc(700,75,35,0,7);x.fill();x.fillStyle='#191b2b';for(let i=0;i<11;i++)x.fillRect(i*85,190-(i%3)*20,55,145);x.fillStyle='#59413a';x.fillRect(0,330,850,70);x.fillStyle='#c19b67';x.fillRect(0,330,850,4);drawF(fighters[0],0);drawF(fighters[1],1);if(over){x.fillStyle='#0009';x.fillRect(0,0,850,400);x.fillStyle='#ffd17a';x.textAlign='center';x.font='bold 42px Tahoma';x.fillText(fighters[0].hp===fighters[1].hp?'مساوی':fighters[0].hp>fighters[1].hp?'بازیکن ۱ برنده شد':'بازیکن ۲ برنده شد',425,210)}document.querySelector('#hp1').style.width=fighters[0].hp+'%';document.querySelector('#hp2').style.width=fighters[1].hp+'%';document.querySelector('#timer').textContent=Math.ceil(time)}
+function loop(now){let dt=Math.min(.03,(now-last)/1000);last=now;if(role==='solo')step(dt);else if(role==='host'){step(dt);if(connected&&now-sendAt>40){conn.send({type:'state',fighters,time,over});sendAt=now}}else if(role==='guest'&&connected&&now-sendAt>40){conn.send({type:'input',keys});sendAt=now}render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;let set=v=>e=>{e.preventDefault();keys[k]=v};b.addEventListener('pointerdown',set(true));['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,set(false)))});
+document.addEventListener('keydown',e=>{let m={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',KeyA:'punch',KeyS:'kick',KeyD:'block'};if(m[e.code])keys[m[e.code]]=true});document.addEventListener('keyup',e=>{let m={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',KeyA:'punch',KeyS:'kick',KeyD:'block'};if(m[e.code])keys[m[e.code]]=false});
+loadPeer();
+</script></html>
