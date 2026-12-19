@@ -31,7 +31,7 @@ function createRoom(){
  const timeout=setTimeout(()=>{if(!peer?.id){say('زمان ساخت اتاق تمام شد.','اتصال به سرور پاسخ نداد. اینترنت یا محدودیت شبکه را بررسی کن.');cleanup()}},12000);
  peer.on('open',id=>{clearTimeout(timeout);creating=false;room.value=id;copyBtn.disabled=false;say('اتاق با موفقیت ساخته شد.','کد را کپی کن و برای دوستت بفرست. منتظر ورود بازیکن دوم هستیم.')});
  peer.on('connection',c=>{if(conn){c.close();return}conn=c;wireConnection()});
- peer.on('error',e=>{clearTimeout(timeout);creating=false;const messages={network:'خطای شبکه: سرور ارتباطی در دسترس نیست.',server-error:'سرور PeerJS پاسخ نداد.',socket-error:'ارتباط سوکت برقرار نشد.',socket-closed:'ارتباط با سرور بسته شد.',unavailable-id:'شناسهٔ اتاق در دسترس نیست.'};say(messages[e.type]||('خطای اتصال: '+e.type),e.message||'اتصال ناموفق بود.');});
+ peer.on('error',e=>{clearTimeout(timeout);creating=false;const messages={"network":'خطای شبکه: سرور ارتباطی در دسترس نیست.',"server-error":'سرور PeerJS پاسخ نداد.',"socket-error":'ارتباط سوکت برقرار نشد.',"socket-closed":'ارتباط با سرور بسته شد.',"unavailable-id":'شناسهٔ اتاق در دسترس نیست.'};say(messages[e.type]||('خطای اتصال: '+e.type),e.message||'اتصال ناموفق بود.');});
  peer.on('disconnected',()=>say('ارتباط با سرور قطع شد.','برای ساخت اتاق تازه دوباره تلاش کن.'));
 }
 function joinRoom(){
